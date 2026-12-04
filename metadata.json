@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix PPDB SMK Global Prima",
+  "description": "Sistem Informasi Penerimaan Peserta Didik Baru (PPDB) SMK Global Prima dengan portal publik, pendaftar, admin, Virtual Account, bukti pendaftaran PNG/JPG, jadwal tes offline, dan pengumuman kelulusan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
