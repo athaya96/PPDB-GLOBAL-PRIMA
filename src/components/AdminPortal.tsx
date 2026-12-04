@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  RotateCcw,
   Settings,
   ShieldCheck,
   Trash2,
@@ -318,6 +319,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     title: string;
     description: string;
     confirmLabel: string;
+    busyLabel?: string;
+    tone?: 'danger' | 'warning';
     onConfirm: () => Promise<void>;
   } | null>(null);
   const [confirmDeleteBusy, setConfirmDeleteBusy] = useState(false);
@@ -646,6 +649,35 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                 </button>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <StatusBadge status={regDetail.registration.status} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const studentLabel = regDetail.studentData?.full_name || regDetail.registration.user_name;
+                      const regCode = regDetail.registration.registration_code || 'DRAFT';
+                      setConfirmDelete({
+                        title: 'Reset Data Calon Siswa?',
+                        description: `Seluruh biodata, data orang tua, pilihan jurusan, dokumen unggahan, riwayat verifikasi, tagihan pembayaran, bukti pendaftaran, dan jadwal tes milik "${studentLabel}" (kode ${regCode}) akan dihapus dan dikembalikan ke status awal (Draft). Akun login calon siswa tetap dipertahankan.`,
+                        confirmLabel: 'Ya, Reset Data',
+                        busyLabel: 'Mereset...',
+                        tone: 'warning',
+                        onConfirm: async () => {
+                          const res = await apiFetch<{ message: string }>(
+                            `/api/admin/registrations/${regDetail.registration.id}/reset`,
+                            { method: 'POST' }
+                          );
+                          await openRegDetail(regDetail.registration.id);
+                          await loadRegistrations();
+                          apiFetch<AdminDashboardData>('/api/admin/dashboard').then(setDash).catch(() => {});
+                          setFeedback({ type: 'success', text: res.message });
+                        },
+                      });
+                    }}
+                    title="Reset Data Pendaftaran Siswa"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset Data
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -3139,8 +3171,18 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700">
-                  <Trash2 className="h-5 w-5" />
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                    confirmDelete.tone === 'warning'
+                      ? 'bg-amber-100 text-amber-700'
+                      : 'bg-rose-100 text-rose-700'
+                  }`}
+                >
+                  {confirmDelete.tone === 'warning' ? (
+                    <RotateCcw className="h-5 w-5" />
+                  ) : (
+                    <Trash2 className="h-5 w-5" />
+                  )}
                 </div>
                 <h3 className="text-base font-bold text-slate-900">{confirmDelete.title}</h3>
               </div>
@@ -3177,15 +3219,19 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                     setConfirmDelete(null);
                     setFeedback({
                       type: 'error',
-                      text: err instanceof Error ? err.message : 'Gagal menghapus data.',
+                      text: err instanceof Error ? err.message : 'Gagal memproses tindakan.',
                     });
                   } finally {
                     setConfirmDeleteBusy(false);
                   }
                 }}
-                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+                className={`rounded-lg px-4 py-2 text-xs font-bold text-white disabled:opacity-60 ${
+                  confirmDelete.tone === 'warning'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
               >
-                {confirmDeleteBusy ? 'Menghapus...' : confirmDelete.confirmLabel}
+                {confirmDeleteBusy ? confirmDelete.busyLabel || 'Menghapus...' : confirmDelete.confirmLabel}
               </button>
             </div>
           </div>

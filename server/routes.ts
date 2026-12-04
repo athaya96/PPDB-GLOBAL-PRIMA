@@ -2293,6 +2293,105 @@ export function registerApiRoutes(app: Express): void {
     res.json({ message: `Akun calon siswa ${target.name} (${target.email}) dan seluruh data pendaftarannya berhasil dihapus.` });
   });
 
+  app.post('/api/admin/registrations/:id/reset', requireAuth, requireRole('admin'), (req: AuthenticatedRequest, res: Response) => {
+    const regId = Number(req.params.id);
+    if (!Number.isInteger(regId) || regId <= 0) {
+      res.status(404).json({ message: 'Data pendaftar tidak ditemukan.' });
+      return;
+    }
+
+    const target = db.prepare(`
+      SELECT r.id as registration_id, r.user_id, u.name, u.email, u.role
+      FROM registrations r
+      JOIN users u ON u.id = r.user_id
+      WHERE r.id = ?
+    `).get(regId) as
+      | { registration_id: number; user_id: number; name: string; email: string; role: string }
+      | undefined;
+
+    if (!target) {
+      res.status(404).json({ message: 'Data pendaftar tidak ditemukan.' });
+      return;
+    }
+
+    if (target.role !== 'applicant') {
+      res.status(403).json({ message: 'Hanya data calon siswa yang dapat direset.' });
+      return;
+    }
+
+    const docs = db
+      .prepare('SELECT file_path FROM student_documents WHERE registration_id = ?')
+      .all(target.registration_id) as Array<{ file_path: string }>;
+    const docFiles = docs.map((d) => d.file_path).filter(Boolean);
+
+    db.transaction(() => {
+      db.prepare('DELETE FROM registration_receipts WHERE registration_id = ?').run(target.registration_id);
+      db.prepare(
+        'DELETE FROM payment_logs WHERE payment_id IN (SELECT id FROM payments WHERE registration_id = ?)'
+      ).run(target.registration_id);
+      db.prepare('DELETE FROM payments WHERE registration_id = ?').run(target.registration_id);
+      db.prepare('DELETE FROM exam_participants WHERE registration_id = ?').run(target.registration_id);
+      db.prepare(
+        'DELETE FROM selection_result_logs WHERE selection_result_id IN (SELECT id FROM selection_results WHERE registration_id = ?)'
+      ).run(target.registration_id);
+      db.prepare('DELETE FROM selection_results WHERE registration_id = ?').run(target.registration_id);
+      db.prepare('DELETE FROM verifications WHERE registration_id = ?').run(target.registration_id);
+      db.prepare('DELETE FROM student_documents WHERE registration_id = ?').run(target.registration_id);
+      db.prepare('DELETE FROM parent_data WHERE registration_id = ?').run(target.registration_id);
+      db.prepare('DELETE FROM student_data WHERE registration_id = ?').run(target.registration_id);
+      db.prepare(`
+        UPDATE registrations
+        SET major_id = NULL,
+            registration_code = NULL,
+            status = 'draft',
+            current_step = 1,
+            submitted_at = NULL,
+            approved_at = NULL,
+            updated_at = datetime('now')
+        WHERE id = ?
+      `).run(target.registration_id);
+      db.prepare(`
+        UPDATE student_profiles
+        SET address_summary = NULL,
+            updated_at = datetime('now')
+        WHERE user_id = ?
+      `).run(target.user_id);
+      db.prepare('DELETE FROM notifications WHERE user_id = ?').run(target.user_id);
+      db.prepare(`
+        INSERT INTO notifications (user_id, title, message, type, action_url)
+        VALUES (?, ?, ?, 'registration', '/pendaftar/formulir')
+      `).run(
+        target.user_id,
+        'Data Pendaftaran Direset Admin',
+        'Panitia PPDB mereset data formulir pendaftaran Anda ke kondisi awal (Draft). Silakan lengkapi kembali data pendaftaran Anda.'
+      );
+    })();
+
+    for (const relPath of docFiles) {
+      const resolved = path.resolve(PRIVATE_DOCS_DIR, relPath);
+      if (resolved.startsWith(PRIVATE_DOCS_DIR + path.sep) && fs.existsSync(resolved)) {
+        try {
+          fs.unlinkSync(resolved);
+        } catch {
+          // ignore file unlink error after DB commit
+        }
+      }
+    }
+
+    const regDocsDir = path.resolve(PRIVATE_DOCS_DIR, `reg_${target.registration_id}`);
+    if (regDocsDir.startsWith(PRIVATE_DOCS_DIR + path.sep) && fs.existsSync(regDocsDir)) {
+      try {
+        fs.rmSync(regDocsDir, { recursive: true, force: true });
+      } catch {
+        // ignore directory cleanup error after DB commit
+      }
+    }
+
+    res.json({
+      message: `Data pendaftaran calon siswa ${target.name} (${target.email}) berhasil direset ke status awal (Draft).`,
+    });
+  });
+
   app.post('/api/admin/registrations/:id/verify', requireAuth, requireRole('admin'), (req: AuthenticatedRequest, res: Response) => {
     const regId = Number(req.params.id);
     const newStatus = String(req.body.status || '');
