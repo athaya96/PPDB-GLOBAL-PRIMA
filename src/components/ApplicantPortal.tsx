@@ -141,7 +141,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
 
   // Payment states
   const [selectedBank, setSelectedBank] = useState<'BRI' | 'BNI' | 'MANDIRI' | 'BCA'>('BRI');
-  const [selectedMtChannel, setSelectedMtChannel] = useState<'ALL' | 'BCA' | 'BNI' | 'BRI' | 'MANDIRI' | 'PERMATA' | 'QRIS'>('ALL');
+  const [selectedMtChannel, setSelectedMtChannel] = useState<'BCA' | 'BNI' | 'BRI' | 'MANDIRI' | 'PERMATA' | 'QRIS'>('BCA');
   const [paymentDetail, setPaymentDetail] = useState<{
     payment: Payment | null;
     logs: PaymentLog[];
@@ -1646,12 +1646,11 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                               <span>Pilih Metode Pembayaran (Midtrans Sandbox)</span>
                             </div>
                             <p className="mt-1 text-xs text-slate-500">
-                              Pilih salah satu kanal atau gunakan Snap untuk memilih Virtual Account, QRIS, maupun E-Wallet di jendela pembayaran Midtrans.
+                              Pilih salah satu kanal Virtual Account atau QRIS / GoPay untuk melanjutkan pembayaran di jendela Midtrans.
                             </p>
                             <div className="mt-3 flex flex-wrap gap-2">
                               {(
                                 [
-                                  { id: 'ALL', label: 'Snap' },
                                   { id: 'BCA', label: 'VA BCA' },
                                   { id: 'BNI', label: 'VA BNI' },
                                   { id: 'BRI', label: 'VA BRI' },

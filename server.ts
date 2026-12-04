@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { initDatabase } from './server/db.ts';
 import { registerApiRoutes } from './server/routes.ts';
@@ -11,6 +12,7 @@ async function startServer() {
   initDatabase();
 
   const app = express();
+  const httpServer = http.createServer(app);
   const PORT = 3000;
 
   // Preserve raw body on webhook route for HMAC signature verification
@@ -22,7 +24,11 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+        allowedHosts: ['.run.app'],
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -43,7 +49,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Server PPDB SMK Global Prima berjalan pada port ${PORT}`);
   });
 }
