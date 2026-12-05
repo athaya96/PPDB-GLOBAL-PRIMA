@@ -2,7 +2,8 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
-const DATA_ROOT = process.env.DATA_DIR?.trim() ? path.resolve(process.env.DATA_DIR.trim()) : process.cwd();
+const configuredDataDir = process.env.DATA_DIR?.trim() || process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim();
+const DATA_ROOT = configuredDataDir ? path.resolve(configuredDataDir) : process.cwd();
 if (!fs.existsSync(DATA_ROOT)) {
   fs.mkdirSync(DATA_ROOT, { recursive: true });
 }

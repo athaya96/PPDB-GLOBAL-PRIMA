@@ -1302,8 +1302,7 @@ export function registerApiRoutes(app: Express): void {
       const mtCfg = getMidtransConfig();
       if (!mtCfg.configured) {
         res.status(503).json({
-          message:
-            'Midtrans Sandbox belum dikonfigurasi. Tambahkan MIDTRANS_SERVER_KEY dan MIDTRANS_CLIENT_KEY pada Secrets.',
+          message: 'Layanan pembayaran online belum dikonfigurasi di server.',
         });
         return;
       }
@@ -1357,7 +1356,7 @@ export function registerApiRoutes(app: Express): void {
           (channelPreference === 'ALL' || existingPending.bank_code === channelPreference || existingPending.bank_code === 'MIDTRANS')
         ) {
           res.json({
-            message: 'Melanjutkan transaksi Midtrans Sandbox yang masih aktif.',
+            message: 'Melanjutkan transaksi pembayaran yang masih aktif.',
             payment: existingPending,
           });
           return;
@@ -1432,12 +1431,12 @@ export function registerApiRoutes(app: Express): void {
         })();
 
         res.status(201).json({
-          message: 'Transaksi Midtrans Sandbox siap dibayar.',
+          message: 'Transaksi pembayaran siap dibayar.',
           payment: createdPayment,
         });
       } catch (err) {
         res.status(502).json({
-          message: err instanceof Error ? err.message : 'Gagal menghubungi Midtrans Sandbox API.',
+          message: err instanceof Error ? err.message : 'Gagal menghubungi layanan pembayaran.',
         });
       }
     }

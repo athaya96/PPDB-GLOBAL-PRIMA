@@ -530,7 +530,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
     } catch (err) {
       setFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Gagal memulai pembayaran Midtrans Sandbox.',
+        text: err instanceof Error ? err.message : 'Gagal memulai pembayaran.',
       });
     } finally {
       setSavingStep(false);
@@ -1653,7 +1653,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-xs font-bold text-slate-500 uppercase">Tagihan Pendaftaran PPDB</p>
                           <span className="rounded-md bg-navy-50 px-2 py-0.5 text-[11px] font-bold text-navy-800">
-                            {paymentDetail?.midtrans?.isProduction ? 'Midtrans Live' : 'Midtrans Sandbox'}
+                            {paymentDetail?.midtrans?.configured ? 'Midtrans' : 'Virtual Account'}
                           </span>
                         </div>
                         <p className="mt-1 tabular-nums font-mono text-2xl font-bold text-navy-900">
@@ -1671,7 +1671,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                           <div className="mt-6 border-t border-slate-200 pt-5">
                             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                               <ShieldCheck className="h-4 w-4 text-navy-700" />
-                              <span>Pilih Metode Pembayaran (Midtrans Sandbox)</span>
+                              <span>Pilih Metode Pembayaran</span>
                             </div>
                             <p className="mt-1 text-xs text-slate-500">
                               Pilih salah satu kanal Virtual Account atau QRIS / GoPay untuk melanjutkan pembayaran di jendela Midtrans.
@@ -1715,17 +1715,6 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                       </>
                     ) : (
                       <>
-                        <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                          <p className="font-bold">Midtrans Sandbox Belum Dikonfigurasi</p>
-                          <p className="mt-1 leading-relaxed">
-                            Tambahkan <span className="font-mono font-semibold">MIDTRANS_SERVER_KEY</span> dan{' '}
-                            <span className="font-mono font-semibold">MIDTRANS_CLIENT_KEY</span> (Sandbox) pada menu{' '}
-                            <strong>Settings → Secrets</strong> untuk mengaktifkan jendela pembayaran Midtrans Snap.
-                            {paymentDetail?.allowSimulation
-                              ? ' Sementara itu, Anda masih dapat menguji pembayaran menggunakan Virtual Account lokal di bawah.'
-                              : ''}
-                          </p>
-                        </div>
 
                         {(!paymentDetail?.payment ||
                           paymentDetail.payment.status === 'expired' ||
@@ -1878,9 +1867,8 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                               </div>
 
                               <p className="text-[11px] leading-relaxed text-slate-500">
-                                Jika pop-up Midtrans tidak muncul atau terblokir oleh browser, gunakan tombol{' '}
-                                <strong>Buka Halaman Pembayaran</strong> untuk membuka halaman Midtrans di tab baru. Setelah selesai di{' '}
-                                <span className="font-mono font-semibold text-slate-700">simulator.sandbox.midtrans.com</span>, klik{' '}
+                                Jika pop-up pembayaran tidak muncul atau terblokir oleh browser, gunakan tombol{' '}
+                                <strong>Buka Halaman Pembayaran</strong> untuk melanjutkan di tab baru. Setelah pembayaran selesai, klik{' '}
                                 <strong>Cek Status</strong>.
                               </p>
                             </div>
