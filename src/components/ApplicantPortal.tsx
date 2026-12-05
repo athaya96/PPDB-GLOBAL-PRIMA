@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Copy,
   CreditCard,
+  ExternalLink,
   Eye,
   FileBadge2,
   LayoutDashboard,
@@ -22,7 +23,7 @@ import {
   User,
 } from 'lucide-react';
 import { apiFetch, apiFetchBlobUrl, formatDateOnly, formatDateTime, formatRupiah } from '../lib/api';
-import { loadMidtransSnap } from '../lib/midtransSnap';
+import { hideMidtransSnap, loadMidtransSnap, payWithMidtransSnap } from '../lib/midtransSnap';
 import type {
   ApplicantRoute,
   AppNotification,
@@ -150,6 +151,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
   } | null>(null);
   const [copiedVa, setCopiedVa] = useState(false);
   const [syncingPayment, setSyncingPayment] = useState(false);
+  const [openingSnap, setOpeningSnap] = useState(false);
 
   // Receipt state
   const [receiptData, setReceiptData] = useState<{
@@ -297,6 +299,23 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
         .catch((err) => setFeedback({ type: 'error', text: err instanceof Error ? err.message : 'Gagal memuat notifikasi.' }));
     }
   }, [route]);
+
+  // Preload Midtrans Snap.js when viewing payment page, and ensure popup is closed when navigating away
+  useEffect(() => {
+    if (route !== 'payment') {
+      hideMidtransSnap();
+      return;
+    }
+    const mt = paymentDetail?.midtrans;
+    if (mt?.configured && mt.clientKey && mt.snapJsUrl) {
+      loadMidtransSnap(mt.snapJsUrl, mt.clientKey).catch(() => {
+        // Handled cleanly when user triggers payment
+      });
+    }
+    return () => {
+      hideMidtransSnap();
+    };
+  }, [route, paymentDetail?.midtrans?.configured, paymentDetail?.midtrans?.clientKey, paymentDetail?.midtrans?.snapJsUrl]);
 
   const navItems: SidebarNavItem[] = [
     { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
@@ -459,29 +478,38 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
       setFeedback({ type: 'error', text: 'Client Key Midtrans belum tersedia.' });
       return;
     }
-    await loadMidtransSnap(mtMeta.snapJsUrl, mtMeta.clientKey);
-    if (!window.snap) {
-      setFeedback({ type: 'error', text: 'Popup Midtrans Snap belum siap.' });
-      return;
-    }
+    if (openingSnap) return;
 
-    window.snap.pay(snapToken, {
-      onSuccess: () => {
-        handleSyncMidtrans(paymentId);
-      },
-      onPending: () => {
-        handleSyncMidtrans(paymentId);
-      },
-      onError: () => {
-        setFeedback({
-          type: 'error',
-          text: 'Proses pembayaran Midtrans mengalami kendala. Silakan coba lagi atau periksa status transaksi.',
-        });
-      },
-      onClose: () => {
-        handleSyncMidtrans(paymentId, true);
-      },
-    });
+    setOpeningSnap(true);
+    try {
+      await payWithMidtransSnap(mtMeta.snapJsUrl, mtMeta.clientKey, snapToken, {
+        onSuccess: () => {
+          handleSyncMidtrans(paymentId);
+        },
+        onPending: () => {
+          handleSyncMidtrans(paymentId);
+        },
+        onError: () => {
+          setFeedback({
+            type: 'error',
+            text: 'Proses pembayaran Midtrans mengalami kendala. Silakan coba lagi, buka halaman Midtrans di tab baru, atau periksa status transaksi.',
+          });
+        },
+        onClose: () => {
+          handleSyncMidtrans(paymentId, true);
+        },
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? `${err.message} Jika pop-up terblokir browser, gunakan tombol "Buka Halaman Pembayaran".`
+            : 'Gagal membuka pop-up Midtrans Snap. Gunakan tombol "Buka Halaman Pembayaran" di bawah.',
+      });
+    } finally {
+      setOpeningSnap(false);
+    }
   };
 
   const handlePayWithMidtrans = async (forceNew = false) => {
@@ -1675,7 +1703,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                             </div>
                             <button
                               type="button"
-                              disabled={savingStep}
+                              disabled={savingStep || openingSnap}
                               onClick={() => handlePayWithMidtrans(false)}
                               className="mt-4 inline-flex items-center gap-2 rounded-lg bg-navy-800 px-5 py-2.5 text-xs font-bold text-white hover:bg-navy-900 disabled:opacity-50"
                             >
@@ -1802,7 +1830,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                                 {paymentDetail.payment.snap_token && (
                                   <button
                                     type="button"
-                                    disabled={savingStep}
+                                    disabled={savingStep || openingSnap}
                                     onClick={() =>
                                       openSnapPopup(
                                         paymentDetail.payment!.snap_token!,
@@ -1813,8 +1841,20 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                                     className="inline-flex items-center gap-2 rounded-lg bg-navy-800 px-4 py-2 text-xs font-bold text-white hover:bg-navy-900 disabled:opacity-50"
                                   >
                                     <CreditCard className="h-3.5 w-3.5" />
-                                    Lanjutkan Pembayaran
+                                    {openingSnap ? 'Membuka Pop-up...' : 'Lanjutkan Pembayaran'}
                                   </button>
+                                )}
+
+                                {paymentDetail.payment.snap_redirect_url && (
+                                  <a
+                                    href={paymentDetail.payment.snap_redirect_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 bg-navy-50 px-3.5 py-2 text-xs font-bold text-navy-800 hover:bg-navy-100"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    Buka Halaman Pembayaran
+                                  </a>
                                 )}
 
                                 <button
@@ -1829,7 +1869,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
 
                                 <button
                                   type="button"
-                                  disabled={savingStep}
+                                  disabled={savingStep || openingSnap}
                                   onClick={() => handlePayWithMidtrans(true)}
                                   className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                                 >
@@ -1838,9 +1878,10 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                               </div>
 
                               <p className="text-[11px] leading-relaxed text-slate-500">
-                                Mode Sandbox: Setelah memilih metode VA/QRIS di jendela Midtrans, Anda dapat menyelesaikan pembayaran simulasi melalui{' '}
-                                <span className="font-mono font-semibold text-slate-700">simulator.sandbox.midtrans.com</span>{' '}
-                                lalu klik <strong>Cek Status</strong>.
+                                Jika pop-up Midtrans tidak muncul atau terblokir oleh browser, gunakan tombol{' '}
+                                <strong>Buka Halaman Pembayaran</strong> untuk membuka halaman Midtrans di tab baru. Setelah selesai di{' '}
+                                <span className="font-mono font-semibold text-slate-700">simulator.sandbox.midtrans.com</span>, klik{' '}
+                                <strong>Cek Status</strong>.
                               </p>
                             </div>
                           )}
@@ -1851,7 +1892,7 @@ export const ApplicantPortal: React.FC<ApplicantPortalProps> = ({
                             <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-200 pt-4">
                               <button
                                 type="button"
-                                disabled={savingStep}
+                                disabled={savingStep || openingSnap}
                                 onClick={() => handlePayWithMidtrans(true)}
                                 className="inline-flex items-center gap-2 rounded-lg bg-navy-800 px-4 py-2 text-xs font-bold text-white hover:bg-navy-900 disabled:opacity-50"
                               >

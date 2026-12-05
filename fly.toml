@@ -5,6 +5,10 @@
 
 app = 'ppdb-global-prima'
 primary_region = 'iad'
+swap_size_mb = 512
+
+[env]
+  DATA_DIR = '/data'
 
 [build]
 [[mounts]]
@@ -23,6 +27,6 @@ primary_region = 'iad'
   processes = ['app']
 
 [[vm]]
-  memory = '256mb'
+  memory = '512mb'
   cpu_kind = 'shared'
   cpus = 1

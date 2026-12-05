@@ -2,7 +2,12 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
-export const STORAGE_ROOT = path.resolve(process.cwd(), 'storage');
+const DATA_ROOT = process.env.DATA_DIR?.trim() ? path.resolve(process.env.DATA_DIR.trim()) : process.cwd();
+if (!fs.existsSync(DATA_ROOT)) {
+  fs.mkdirSync(DATA_ROOT, { recursive: true });
+}
+
+export const STORAGE_ROOT = path.resolve(DATA_ROOT, 'storage');
 export const PRIVATE_DOCS_DIR = path.resolve(STORAGE_ROOT, 'private', 'documents');
 export const PRIVATE_AVATARS_DIR = path.resolve(STORAGE_ROOT, 'private', 'avatars');
 
@@ -13,7 +18,7 @@ if (!fs.existsSync(PRIVATE_AVATARS_DIR)) {
   fs.mkdirSync(PRIVATE_AVATARS_DIR, { recursive: true });
 }
 
-const DB_PATH = path.resolve(process.cwd(), 'ppdb.sqlite');
+const DB_PATH = path.resolve(DATA_ROOT, 'ppdb.sqlite');
 export const db = new Database(DB_PATH);
 
 db.pragma('journal_mode = WAL');

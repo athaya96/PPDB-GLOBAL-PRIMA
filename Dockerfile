@@ -1,51 +1,29 @@
-# syntax = docker/dockerfile:1
+FROM node:22-bookworm-slim AS builder
 
-# Adjust BUN_VERSION as desired
-ARG BUN_VERSION=1.3.14
-FROM oven/bun:${BUN_VERSION}-slim AS base
-
-LABEL fly_launch_runtime="Bun"
-
-# Bun app lives here
 WORKDIR /app
 
-# Set production environment
-ENV NODE_ENV="production"
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
 
+COPY package.json ./
+RUN npm install
 
-# Throw-away build stage to reduce size of final image
-FROM base AS build
-
-# Install packages needed to build node modules
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential pkg-config python-is-python3
-
-# Install node modules
-COPY bun.lock package.json ./
-RUN bun install
-
-# Copy application code
 COPY . .
+RUN npm run build && npm prune --omit=dev
 
-# Build application
-RUN bun run build
+FROM node:22-bookworm-slim AS runner
 
-# Remove development dependencies
-RUN rm -rf node_modules && \
-    bun install --ci
+WORKDIR /app
 
+ENV NODE_ENV=production
+ENV PORT=8080
 
-# Final stage for app image
-FROM base
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server ./server
+COPY --from=builder /app/server.ts ./server.ts
 
-# Copy built application
-COPY --from=build /app /app
+EXPOSE 8080
 
-# Setup sqlite3 on a separate volume
-RUN mkdir -p /data
-VOLUME /data
-
-# Start the server by default, this can be overwritten at runtime
-EXPOSE 3000
-ENV DATABASE_URL="file:///data/sqlite.db"
-CMD [ "bun", "run", "start" ]
+CMD ["node", "server.ts"]
