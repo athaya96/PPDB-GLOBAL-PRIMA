@@ -1,12 +1,13 @@
-# fly.toml app configuration file generated for ppdb-global-prima on 2026-12-04T07:04:11Z
+# fly.toml app configuration file generated for ppdb-global-prima on 2026-12-05T03:34:36Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
 app = 'ppdb-global-prima'
-primary_region = 'iad'
+primary_region = 'sin'
 
 [build]
+
 [[mounts]]
   source = 'data'
   destination = '/data'
@@ -17,7 +18,7 @@ primary_region = 'iad'
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = 'stop'
+  auto_stop_machines = true
   auto_start_machines = true
   min_machines_running = 0
   processes = ['app']
