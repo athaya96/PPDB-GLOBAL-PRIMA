@@ -84,7 +84,7 @@ export function verifySessionToken(token: string): { uid: number; role: string; 
   }
 }
 
-export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+export async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ message: 'Autentikasi diperlukan. Silakan login terlebih dahulu.' });
@@ -98,19 +98,24 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     return;
   }
 
-  const user = db.prepare(`
-    SELECT id, name, email, phone, role, admin_level, is_active
-    FROM users
-    WHERE id = ?
-  `).get(decoded.uid) as AuthUser | undefined;
+  try {
+    const user = await db.get<AuthUser>(
+      `SELECT id, name, email, phone, role, admin_level, is_active
+       FROM users
+       WHERE id = ?`,
+      decoded.uid
+    );
 
-  if (!user || user.is_active !== 1) {
-    res.status(401).json({ message: 'Akun tidak ditemukan atau sedang dinonaktifkan.' });
-    return;
+    if (!user || user.is_active !== 1) {
+      res.status(401).json({ message: 'Akun tidak ditemukan atau sedang dinonaktifkan.' });
+      return;
+    }
+
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-
-  req.user = user;
-  next();
 }
 
 export function requireRole(...roles: Array<'admin' | 'applicant'>) {

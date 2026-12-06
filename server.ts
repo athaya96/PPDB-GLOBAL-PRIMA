@@ -1,15 +1,15 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
-import { initDatabase } from './server/db.ts';
+import { initDatabase, isPostgresMode } from './server/db.ts';
 import { registerApiRoutes } from './server/routes.ts';
-
-dotenv.config();
+import { initStorage, isSupabaseStorageEnabled } from './server/storage.ts';
 
 async function startServer() {
-  initDatabase();
+  await initDatabase();
+  await initStorage();
 
   const app = express();
   const httpServer = http.createServer(app);
@@ -64,7 +64,9 @@ async function startServer() {
   });
 
   const server = httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server PPDB SMK Global Prima berjalan pada port ${PORT}`);
+    console.log(
+      `Server PPDB SMK Global Prima berjalan pada port ${PORT} | DB: ${isPostgresMode ? 'PostgreSQL (Supabase)' : 'SQLite lokal'} | Storage: ${isSupabaseStorageEnabled() ? 'Supabase Storage' : 'Disk lokal'}`
+    );
   });
 
   const shutdown = (signal: string) => {

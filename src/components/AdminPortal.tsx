@@ -4,6 +4,8 @@ import {
   BarChart3,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   CreditCard,
   Download,
@@ -184,6 +186,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const [regSearch, setRegSearch] = useState('');
   const [regStatusFilter, setRegStatusFilter] = useState('');
   const [regMajorFilter, setRegMajorFilter] = useState('');
+  const [regPage, setRegPage] = useState(1);
+  const [regPageSize, setRegPageSize] = useState<10 | 30 | 50 | 100>(10);
   const [selectedRegId, setSelectedRegId] = useState<number | null>(null);
   const [regDetail, setRegDetail] = useState<RegistrationDetailData | null>(null);
   const [verifyDecision, setVerifyDecision] = useState<'under_review' | 'revision' | 'approved' | 'rejected'>('approved');
@@ -342,6 +346,10 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     setRegMajors(res.majors);
     setRegPeriods(res.periods);
   }, [route, regStatusFilter, regMajorFilter, regSearch]);
+
+  useEffect(() => {
+    setRegPage(1);
+  }, [route, regSearch, regStatusFilter, regMajorFilter]);
 
   const loadGraduation = useCallback(async (periodOverride?: number) => {
     const ov = await apiFetch<NonNullable<typeof gradOverview>>('/api/admin/graduation/overview');
@@ -971,7 +979,12 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                         </td>
                       </tr>
                     ) : (
-                      regList.map((r) => (
+                      regList
+                        .slice(
+                          (Math.min(regPage, Math.max(1, Math.ceil(regList.length / regPageSize))) - 1) * regPageSize,
+                          Math.min(regPage, Math.max(1, Math.ceil(regList.length / regPageSize))) * regPageSize
+                        )
+                        .map((r) => (
                         <tr key={r.id}>
                           <td className="py-3 pr-4 font-mono font-semibold text-slate-800">{r.registration_code || 'DRAFT'}</td>
                           <td className="py-3 pr-4">
@@ -1026,6 +1039,103 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              {(() => {
+                const totalItems = regList.length;
+                const totalPages = Math.max(1, Math.ceil(totalItems / regPageSize));
+                const currentPage = Math.min(regPage, totalPages);
+                const startItem = totalItems === 0 ? 0 : (currentPage - 1) * regPageSize + 1;
+                const endItem = Math.min(currentPage * regPageSize, totalItems);
+
+                const pageItems: Array<number | 'ellipsis'> = [];
+                if (totalPages <= 7) {
+                  for (let p = 1; p <= totalPages; p += 1) pageItems.push(p);
+                } else {
+                  const windowPages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+                  const sorted = Array.from(windowPages)
+                    .filter((p) => p >= 1 && p <= totalPages)
+                    .sort((a, b) => a - b);
+                  for (let i = 0; i < sorted.length; i += 1) {
+                    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+                      pageItems.push('ellipsis');
+                    }
+                    pageItems.push(sorted[i]);
+                  }
+                }
+
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex items-center gap-2 font-medium text-slate-700">
+                        <span>Tampilkan</span>
+                        <select
+                          value={regPageSize}
+                          onChange={(e) => {
+                            setRegPageSize(Number(e.target.value) as 10 | 30 | 50 | 100);
+                            setRegPage(1);
+                          }}
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                        >
+                          <option value={10}>10</option>
+                          <option value={30}>30</option>
+                          <option value={50}>50</option>
+                          <option value={100}>100</option>
+                        </select>
+                        <span>baris</span>
+                      </label>
+                      <span className="tabular-nums text-slate-500">
+                        Menampilkan <strong className="text-slate-800">{startItem}</strong>–
+                        <strong className="text-slate-800">{endItem}</strong> dari{' '}
+                        <strong className="text-slate-800">{totalItems}</strong> data
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={currentPage <= 1}
+                        onClick={() => setRegPage(Math.max(1, currentPage - 1))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Sebelumnya
+                      </button>
+
+                      {pageItems.map((item, idx) =>
+                        item === 'ellipsis' ? (
+                          <span key={`ellipsis-${idx}`} className="px-1.5 text-slate-400">
+                            ...
+                          </span>
+                        ) : (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => setRegPage(item)}
+                            aria-current={item === currentPage ? 'page' : undefined}
+                            className={`min-w-[30px] rounded-lg border px-2.5 py-1.5 text-xs font-bold tabular-nums ${
+                              item === currentPage
+                                ? 'border-navy-800 bg-navy-800 text-white'
+                                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={currentPage >= totalPages}
+                        onClick={() => setRegPage(Math.min(totalPages, currentPage + 1))}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        Berikutnya
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
